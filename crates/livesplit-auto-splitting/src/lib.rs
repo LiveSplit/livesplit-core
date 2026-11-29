@@ -120,7 +120,7 @@
 //!     pub safe fn timer_skip_split();
 //!     /// Undoes the previous split.
 //!     pub safe fn timer_undo_split();
-//!     /// Resets the timer.
+//!     /// Resets the timer and records the current attempt.
 //!     pub safe fn timer_reset();
 //!     /// Sets a custom key value pair. This may be arbitrary information that the
 //!     /// auto splitter wants to provide for visualization. The pointers need to
