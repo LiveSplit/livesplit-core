@@ -100,6 +100,15 @@ pub struct Page<T> {
     next: Option<Url>,
 }
 
+/// One page of the public bulk game list. The next offset can be saved along
+/// with the items and passed to [`Client::game_headers_from`] after a restart.
+pub struct GameHeadersPage {
+    /// The compact game headers in the site's order.
+    pub items: Vec<GameHeader>,
+    /// The site's continuation offset, or `None` on the last page.
+    pub next_offset: Option<u64>,
+}
+
 /// A reusable, pooled HTTP client. Clones share connections.
 #[derive(Clone)]
 pub struct Client {
@@ -170,9 +179,34 @@ impl Client {
 
     /// Lists compact game headers using the same bulk mode as the web editor.
     pub async fn game_headers(&self) -> Result<Page<GameHeader>, Error> {
+        self.bulk_game_page(0).await
+    }
+
+    /// Fetches a resumable bulk page. Start at offset zero, then use each
+    /// returned offset unchanged. Each continuation must advance. The site can
+    /// add or remove games between requests, so an offset is not a snapshot ID.
+    pub async fn game_headers_from(&self, offset: u64) -> Result<GameHeadersPage, Error> {
+        let page = self.bulk_game_page(offset).await?;
+        let next_offset = page
+            .next
+            .as_ref()
+            .map(|url| bulk_next_offset(url, offset))
+            .transpose()?;
+        Ok(GameHeadersPage {
+            items: page.items,
+            next_offset,
+        })
+    }
+
+    async fn bulk_game_page(&self, offset: u64) -> Result<Page<GameHeader>, Error> {
         let mut url = Self::url(&["games"])?;
         url.query_pairs_mut()
             .extend_pairs([("_bulk", "yes"), ("max", BULK_PAGE_SIZE)]);
+
+        if offset != 0 {
+            url.query_pairs_mut()
+                .append_pair("offset", &offset.to_string());
+        }
 
         self.page(url).await
     }
@@ -288,6 +322,21 @@ impl Client {
 
         transport::read_artwork(response).await
     }
+}
+
+// The continuation has already passed the collection's origin and route
+// checks. Persist only its numeric position, never a server-supplied URL.
+fn bulk_next_offset(url: &Url, current: u64) -> Result<u64, Error> {
+    let mut offsets = url.query_pairs().filter(|(key, _)| key == "offset");
+    let (_, value) = offsets.next().ok_or(Error::InvalidUrl)?;
+    let offset = value.parse().map_err(|_| Error::InvalidUrl)?;
+    if offsets.next().is_some() {
+        return Err(Error::InvalidUrl);
+    }
+    if offset <= current {
+        return Err(Error::PaginationCycle);
+    }
+    Ok(offset)
 }
 
 fn image_url(uri: &str) -> Result<Url, Error> {

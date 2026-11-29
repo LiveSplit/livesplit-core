@@ -112,6 +112,25 @@ fn variable_values_preserve_wire_order_instead_of_sorting_by_id() {
 }
 
 #[test]
+fn bulk_continuation_uses_the_servers_increasing_offset() {
+    let base = Client::url(&["games"]).unwrap();
+    let url = |query| base.join(query).unwrap();
+    assert_eq!(bulk_next_offset(&url("?offset=713"), 400).unwrap(), 713);
+    for query in ["?offset=400", "?offset=30"] {
+        assert!(matches!(
+            bulk_next_offset(&url(query), 400),
+            Err(Error::PaginationCycle)
+        ));
+    }
+    for query in ["?max=1000", "?offset=no", "?offset=2&offset=3"] {
+        assert!(matches!(
+            bulk_next_offset(&url(query), 0),
+            Err(Error::InvalidUrl)
+        ));
+    }
+}
+
+#[test]
 fn bulk_headers_do_not_require_twitch_names_or_full_game_fields() {
     let response: Paginated<GameHeader> = serde_json::from_value(json!({
         "data": [
