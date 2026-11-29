@@ -124,7 +124,7 @@
 //!     pub safe fn timer_skip_split();
 //!     /// Undoes the previous split.
 //!     pub safe fn timer_undo_split();
-//!     /// Resets the timer.
+//!     /// Resets the timer and records the current attempt.
 //!     pub safe fn timer_reset();
 //!     /// Sets a custom key value pair. This may be arbitrary information that the
 //!     /// auto splitter wants to provide for visualization. The pointers need to
@@ -1037,7 +1037,9 @@ impl<E: event::CommandSink + TimerQuery + Send + 'static> AutoSplitTimer for Tim
     }
 
     fn reset(&mut self) {
-        drop(self.0.reset(None));
+        // A module can start the next attempt on the very next instruction.
+        // Tell the frontend to record this attempt without waiting for input.
+        drop(self.0.reset(Some(true)));
     }
 
     fn set_game_time(&mut self, time: time::Duration) {

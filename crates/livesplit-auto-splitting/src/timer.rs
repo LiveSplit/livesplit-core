@@ -56,7 +56,7 @@ pub trait Timer: Send + 'static {
     fn skip_split(&mut self);
     /// Undoes the previous split.
     fn undo_split(&mut self);
-    /// Resets the timer.
+    /// Resets the timer and records the current attempt.
     fn reset(&mut self);
     /// Sets the game time.
     fn set_game_time(&mut self, time: time::Duration);

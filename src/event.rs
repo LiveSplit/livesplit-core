@@ -229,7 +229,8 @@ pub trait CommandSink {
     /// Resets the current attempt if there is one in progress. If the splits
     /// are to be updated, all the information of the current attempt is stored
     /// in the run's history. Otherwise the current attempt's information is
-    /// discarded.
+    /// discarded. `Some` supplies the caller's decision. `None` leaves the
+    /// decision to the frontend, which may ask the runner.
     fn reset(&self, save_attempt: Option<bool>) -> impl Future<Output = Result> + 'static;
     /// Removes the split time from the last split if an attempt is in progress
     /// and there is a previous split. The Timer Phase also switches to
