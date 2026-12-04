@@ -38,7 +38,7 @@ wasmtime-wasi = { version = "50.0.0", default-features = false, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.0", features = [
+windows-sys = { version = "0.101.0", features = [
   "Win32_NetworkManagement_WNet",
   "Win32_Storage_FileSystem",
   "Win32_System_WindowsProgramming",
