@@ -693,10 +693,14 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@master
-            - name: Use Node 10
-              uses: actions/setup-node@v1
+            - name: Use Node 24
+              uses: actions/setup-node@v7
               with:
-                  node-version: "10.x"
+                  node-version: "24"
+            - name: Set up WebAssembly build tools
+              run: |
+                  rustup target add wasm32-unknown-unknown
+                  make -C capi/js install-wasm-bindgen
             - name: Build TypeScript documentation
               run: |
                   cd capi/js
