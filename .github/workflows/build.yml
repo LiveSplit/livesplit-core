@@ -386,6 +386,8 @@ jobs:
 
                     - label: Linux riscv64gc
                       target: riscv64gc-unknown-linux-gnu
+                      # Wasmtime's SIMD-enabled engine cannot start on this scalar runner.
+                      auto_splitting: skip
 
                     - label: Linux s390x
                       target: s390x-unknown-linux-gnu
