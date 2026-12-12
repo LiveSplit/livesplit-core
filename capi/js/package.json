@@ -9,10 +9,10 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "typescript": "^4.4.4"
+    "typescript": "~6.0.3"
   },
   "devDependencies": {
-    "@types/node": "^16.11.7",
+    "@types/node": "^24.19.5",
     "typedoc": "^0.28.20"
   }
 }

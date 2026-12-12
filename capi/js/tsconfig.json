@@ -1,12 +1,12 @@
 {
     "compilerOptions": {
-        "module": "commonjs",
-        "noImplicitAny": true,
-        "removeComments": true,
-        "preserveConstEnums": true,
-        "sourceMap": true
+        "target": "ES2022",
+        "lib": ["ES2022", "DOM", "ESNext.Disposable"],
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "noImplicitAny": true
     },
     "files": [
-        "../bindings/wasm/livesplit_core.ts"
+        "../bindings/wasm_bindgen/web/index.ts"
     ]
 }
