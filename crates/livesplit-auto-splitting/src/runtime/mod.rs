@@ -130,48 +130,37 @@ impl InterruptHandle {
 }
 
 pub struct ProcessList {
-    // Unsupported targets keep running scripts, but have no processes to attach to.
-    system: Option<System>,
+    system: System,
     next_check: Instant,
 }
 
 impl ProcessList {
-    fn new(timer: &mut impl Timer) -> Self {
-        let system = match System::new_with_specifics(
-            RefreshKind::nothing().with_processes(multiple_processes()),
-        ) {
-            Ok(system) => Some(system),
-            Err(sysinfo::Error::Unsupported) => None,
-            Err(error) => {
-                timer.log_runtime(
-                    format_args!("Failed to initialize the process list: {error}"),
-                    LogLevel::Warning,
-                );
-                None
-            }
-        };
+    fn new() -> Self {
         Self {
-            system,
+            // Our process dependencies only build on platforms sysinfo supports.
+            // FIXME: Revisit this if process-less plugins let us support other targets.
+            system: System::new_with_specifics(
+                RefreshKind::nothing().with_processes(multiple_processes()),
+            )
+            .expect("sysinfo supports the current auto splitting target"),
             next_check: Instant::now() + Duration::from_secs(1),
         }
     }
 
     pub fn refresh(&mut self) {
-        let Some(system) = &mut self.system else {
-            return;
-        };
         let now = Instant::now();
         if now >= self.next_check {
-            system.refresh_processes_specifics(ProcessesToUpdate::All, true, multiple_processes());
+            self.system.refresh_processes_specifics(
+                ProcessesToUpdate::All,
+                true,
+                multiple_processes(),
+            );
             self.next_check = now + Duration::from_secs(1);
         }
     }
 
     pub fn refresh_single_process(&mut self, pid: sysinfo::Pid) {
-        let Some(system) = &mut self.system else {
-            return;
-        };
-        if system.refresh_processes_specifics(
+        if self.system.refresh_processes_specifics(
             ProcessesToUpdate::Some(&[pid]),
             true,
             single_process(),
@@ -197,8 +186,8 @@ impl ProcessList {
         let name = &name[..name.len().min(15)];
 
         self.system
-            .iter()
-            .flat_map(|system| system.processes().values())
+            .processes()
+            .values()
             .filter(move |p| p.name().as_encoded_bytes() == name)
     }
 
@@ -207,35 +196,17 @@ impl ProcessList {
     }
 
     pub fn get(&self, pid: sysinfo::Pid) -> Option<&sysinfo::Process> {
-        self.system.as_ref()?.process(pid)
+        self.system.process(pid)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod process_list_tests {
     use super::*;
 
     #[test]
-    fn unavailable_process_list_is_empty() {
-        let mut list = ProcessList {
-            system: None,
-            next_check: Instant::now(),
-        };
-        let pid = sysinfo::Pid::from_u32(std::process::id());
-
-        list.refresh();
-        list.refresh_single_process(pid);
-        assert!(!list.is_open(pid));
-        assert!(list.processes_by_name("missing process").next().is_none());
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
     fn process_list_finds_current_process_by_id_and_name() {
-        let mut list = ProcessList {
-            system: Some(System::new().unwrap()),
-            next_check: Instant::now(),
-        };
+        let mut list = ProcessList::new();
         let pid = sysinfo::Pid::from_u32(std::process::id());
 
         list.refresh_single_process(pid);
@@ -455,7 +426,7 @@ impl CompiledAutoSplitter {
     /// runs.
     pub fn instantiate<T: Timer>(
         &self,
-        mut timer: T,
+        timer: T,
         settings_map: Option<settings::Map>,
         interpreter_script_path: Option<&Path>,
     ) -> Result<AutoSplitter<T>, CreationError> {
@@ -470,7 +441,6 @@ impl CompiledAutoSplitter {
 
         let (wasi, stderr) = api::wasi::build(interpreter_script_path);
 
-        let process_list = ProcessList::new(&mut timer);
         let mut store = Store::new(
             engine,
             Context {
@@ -482,7 +452,7 @@ impl CompiledAutoSplitter {
                 shared_data: shared_data.clone(),
                 timer,
                 memory: None,
-                process_list,
+                process_list: ProcessList::new(),
                 wasi,
                 stderr,
             },
