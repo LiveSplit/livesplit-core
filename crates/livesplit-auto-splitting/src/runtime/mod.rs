@@ -378,8 +378,18 @@ impl Runtime {
             .wasm_gc(true)
             .epoch_interruption(true);
 
-        let engine = Engine::new(&engine_config)
-            .map_err(|source| CreationError::EngineCreation { source })?;
+        let engine = Engine::new(&engine_config);
+
+        // Wasmtime 51 rejects SIMD at engine creation on RISC-V without a
+        // suitable vector extension. Keep SIMD where Cranelift supports it,
+        // but allow scalar modules on other RISC-V hosts.
+        #[cfg(target_arch = "riscv64")]
+        let engine = engine.or_else(|original_error| {
+            engine_config.wasm_simd(false).wasm_relaxed_simd(false);
+            Engine::new(&engine_config).map_err(|_| original_error)
+        });
+
+        let engine = engine.map_err(|source| CreationError::EngineCreation { source })?;
 
         Ok(Self { engine })
     }
