@@ -378,6 +378,8 @@ impl Runtime {
             .wasm_gc(true)
             .epoch_interruption(true);
 
+        // FIXME: Wasmtime 51 requires a suitable vector extension to create
+        // this SIMD-enabled engine on RISC-V. Scalar RISC-V hosts are unsupported.
         let engine = Engine::new(&engine_config)
             .map_err(|source| CreationError::EngineCreation { source })?;
 
