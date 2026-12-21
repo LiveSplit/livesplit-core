@@ -137,9 +137,12 @@ pub struct ProcessList {
 impl ProcessList {
     fn new() -> Self {
         Self {
+            // Our process dependencies only build on platforms sysinfo supports.
+            // FIXME: Revisit this if process-less plugins let us support other targets.
             system: System::new_with_specifics(
                 RefreshKind::nothing().with_processes(multiple_processes()),
-            ),
+            )
+            .expect("sysinfo supports the current auto splitting target"),
             next_check: Instant::now() + Duration::from_secs(1),
         }
     }
@@ -577,5 +580,26 @@ impl<T: Timer> AutoSplitter<T> {
     /// applied to the settings map and stored back.
     pub fn settings_widgets(&self) -> Arc<Vec<settings::Widget>> {
         self.settings_widgets.load_full()
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod process_list_tests {
+    use super::*;
+
+    #[test]
+    fn process_list_finds_current_process_by_id_and_name() {
+        let mut list = ProcessList::new();
+        let pid = sysinfo::Pid::from_u32(std::process::id());
+
+        list.refresh_single_process(pid);
+        assert!(list.is_open(pid));
+
+        // Force a full refresh and check that it also populates name lookups.
+        list.next_check = Instant::now();
+        list.refresh();
+        let process = list.get(pid).unwrap();
+        let name = process.name().to_str().unwrap();
+        assert!(list.processes_by_name(name).any(|p| p.pid() == pid));
     }
 }

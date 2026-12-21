@@ -20,7 +20,7 @@ indexmap = "2.0.2"
 proc-maps = { version = "0.5.0", default-features = false }
 read-process-memory = { version = "0.3.0", default-features = false }
 slotmap = { version = "1.0.2", default-features = false }
-sysinfo = { version = "0.39.3", default-features = false, features = [
+sysinfo = { version = "0.40.5", default-features = false, features = [
   "multithread",
   "system",
 ] }
@@ -38,7 +38,7 @@ wasmtime-wasi = { version = "50.0.0", default-features = false, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.0", features = [
+windows-sys = { version = "0.101.0", features = [
   "Win32_NetworkManagement_WNet",
   "Win32_Storage_FileSystem",
   "Win32_System_WindowsProgramming",
