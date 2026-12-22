@@ -1,6 +1,6 @@
 //! A Timer provides all the capabilities necessary for doing speedrun attempts.
 
-use super::{output_str, output_time, output_time_span, output_vec, str};
+use super::{Nullablec_char, output_str, output_time, output_time_span, output_vec, str};
 use crate::run::{NullableOwnedRun, OwnedRun};
 #[cfg(feature = "shared-timer")]
 use crate::shared_timer::OwnedSharedTimer;
@@ -354,6 +354,22 @@ pub extern "C" fn Timer_save_as_lss(this: &Timer) -> *const c_char {
     output_vec(|o| {
         saver::livesplit::save_timer(this, IoWrite(o)).unwrap();
     })
+}
+
+/// Saves a running or paused attempt as an opaque string, or returns <NULL>
+/// otherwise. Save the Run itself alongside this string. Saving the Timer as
+/// a splits file would commit the unfinished attempt to the history.
+#[unsafe(no_mangle)]
+pub extern "C" fn Timer_save_attempt(this: &Timer) -> *const Nullablec_char {
+    this.save_attempt().map_or_else(std::ptr::null, output_str)
+}
+
+/// Restores a saved attempt on an idle timer loaded with the corresponding
+/// Run. Returns false without changing the timer if restoration fails.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Timer_restore_attempt(this: &mut Timer, attempt: *const c_char) -> bool {
+    // SAFETY: The caller guarantees that `attempt` is a valid string.
+    this.restore_attempt(unsafe { str(attempt) })
 }
 
 /// Marks the Run as unmodified, so that it is known that all the changes

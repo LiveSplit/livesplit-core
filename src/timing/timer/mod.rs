@@ -1,6 +1,6 @@
 use crate::StoredAutoSplitterSettings;
 use crate::{
-    AtomicDateTime, Run, Segment, Time, TimeSpan, TimeStamp,
+    AtomicDateTime, Run, Segment, Time, TimeSpan,
     TimerPhase::{self, *},
     TimingMethod,
     analysis::check_best_segment,
@@ -15,7 +15,8 @@ use core::{fmt, mem, ops::Deref};
 mod tests;
 
 mod active_attempt;
-use active_attempt::{ActiveAttempt, State};
+mod recovery;
+use active_attempt::{ActiveAttempt, AttemptClock, State};
 
 /// A `Timer` provides all the capabilities necessary for doing speedrun attempts.
 ///
@@ -303,7 +304,7 @@ impl Timer {
     pub fn start(&mut self) -> Result {
         if self.active_attempt.is_none() {
             let attempt_started = AtomicDateTime::now();
-            let start_time = TimeStamp::now();
+            let clock = AttemptClock::new(TimeSpan::zero());
             let offset = self.run.offset();
 
             self.active_attempt = Some(ActiveAttempt {
@@ -312,7 +313,7 @@ impl Timer {
                     time_paused_at: None,
                 },
                 attempt_started,
-                start_time,
+                clock,
                 original_offset: offset,
                 adjusted_offset: offset,
                 split_pause_times: Vec::new(),
@@ -529,8 +530,7 @@ impl Timer {
         };
 
         if time_paused_at.is_none() {
-            *time_paused_at =
-                Some(TimeStamp::now() - active_attempt.start_time + active_attempt.adjusted_offset);
+            *time_paused_at = Some(active_attempt.clock.elapsed() + active_attempt.adjusted_offset);
             Ok(Event::Paused)
         } else {
             Err(Error::AlreadyPaused)
@@ -546,8 +546,7 @@ impl Timer {
         };
 
         if let Some(pause_time) = *time_paused_at {
-            active_attempt.adjusted_offset =
-                pause_time - (TimeStamp::now() - active_attempt.start_time);
+            active_attempt.adjusted_offset = pause_time - active_attempt.clock.elapsed();
             *time_paused_at = None;
             Ok(Event::Resumed)
         } else {
@@ -676,7 +675,7 @@ impl Timer {
         if let State::Ended { attempt_ended } = active_attempt.state {
             attempt_ended - active_attempt.attempt_started
         } else {
-            TimeStamp::now() - active_attempt.start_time
+            active_attempt.clock.elapsed()
         }
     }
 
