@@ -398,7 +398,7 @@ fn background_image() {
         &layout.state(&mut image_cache, &timer.snapshot(), Lang::English),
         &image_cache,
         [300, 300],
-        "6adf7d78502a6f3e",
+        "24af23a9624206a1",
         "c7aacd7b81fe2ac4",
         "background_image",
     );
