@@ -4,13 +4,35 @@ use crate::{
     platform::prelude::*,
 };
 
+/// A monotonic timestamp is meaningful only in the process that created it.
+/// Keep elapsed time carried over from a previous process separately so that
+/// resuming a paused attempt and undoing pauses use the same clock as splits.
+#[derive(Debug, Clone)]
+pub struct AttemptClock {
+    anchor: TimeStamp,
+    carried: TimeSpan,
+}
+
+impl AttemptClock {
+    pub fn new(carried: TimeSpan) -> Self {
+        Self {
+            anchor: TimeStamp::now(),
+            carried,
+        }
+    }
+
+    pub fn elapsed(&self) -> TimeSpan {
+        self.carried + (TimeStamp::now() - self.anchor)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ActiveAttempt {
     pub state: State,
     /// The date time when the attempt started.
     pub attempt_started: AtomicDateTime,
-    /// The time stamp when the attempt started.
-    pub start_time: TimeStamp,
+    /// Measures total elapsed time across application restarts.
+    pub clock: AttemptClock,
     /// The original offset gets kept around to undo the pauses.
     pub original_offset: TimeSpan,
     /// The adjusted offset gets modified as pauses get accumulated.
@@ -66,8 +88,9 @@ impl ActiveAttempt {
                     game_time,
                 };
             }
-            State::NotEnded { time_paused_at, .. } => time_paused_at
-                .unwrap_or_else(|| TimeStamp::now() - self.start_time + self.adjusted_offset),
+            State::NotEnded { time_paused_at, .. } => {
+                time_paused_at.unwrap_or_else(|| self.clock.elapsed() + self.adjusted_offset)
+            }
         };
 
         let game_time = self
@@ -86,7 +109,7 @@ impl ActiveAttempt {
             ..
         } = self.state
         {
-            return Some(TimeStamp::now() - self.start_time + self.original_offset - pause_time);
+            return Some(self.clock.elapsed() + self.original_offset - pause_time);
         }
 
         if self.original_offset != self.adjusted_offset {
@@ -116,7 +139,7 @@ impl ActiveAttempt {
             return Err(Error::TimerPaused);
         }
 
-        let real_time = TimeStamp::now() - self.start_time + self.adjusted_offset;
+        let real_time = self.clock.elapsed() + self.adjusted_offset;
 
         if real_time < TimeSpan::zero() {
             return Err(Error::NegativeTime);
