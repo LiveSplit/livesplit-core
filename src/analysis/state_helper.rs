@@ -4,7 +4,7 @@ use crate::{
     Run, Segment, TimeSpan, Timer, TimerPhase, TimingMethod, analysis::sum_of_segments::Prediction,
     comparison::best_segments, settings::SemanticColor, timing::Snapshot,
 };
-use smallvec::{SmallVec, smallvec};
+use smallvec::SmallVec;
 
 /// Gets the last non-live delta in the [`Run`] starting from `segment_index`.
 ///
@@ -111,7 +111,9 @@ pub fn comparison_segment_time_for_range(
     }
 
     if comparison == best_segments::NAME {
-        let mut predictions: SmallVec<[Option<Prediction>; 64]> = smallvec![None; run.len() + 1];
+        let mut predictions: SmallVec<Option<Prediction>, 64> =
+            SmallVec::with_capacity(run.len() + 1);
+        predictions.resize(run.len() + 1, None);
         return super::sum_of_segments::best::calculate_segment_range(
             run.segments(),
             start_index,
