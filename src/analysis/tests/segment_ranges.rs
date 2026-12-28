@@ -97,3 +97,23 @@ fn best_segments_range_uses_the_fastest_path() {
         Some(span(15.0)),
     );
 }
+
+#[test]
+fn best_segments_range_crosses_prediction_inline_capacity() {
+    for len in [63, 64, 65] {
+        let mut run = create_run(&vec!["Segment"; len]);
+        for segment in run.segments_mut() {
+            segment.best_segment_time_mut()[TimingMethod::GameTime] = Some(span(1.0));
+        }
+        assert_eq!(
+            comparison_segment_time_for_range(
+                &run,
+                0,
+                len - 1,
+                best_segments::NAME,
+                TimingMethod::GameTime,
+            ),
+            Some(span(len as f64)),
+        );
+    }
+}
